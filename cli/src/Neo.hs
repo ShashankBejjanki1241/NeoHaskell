@@ -26,7 +26,7 @@ data CommonFlags = CommonFlags
 data NeoCommand
   = Build CommonFlags
   | Run CommonFlags
-  | New New.ProjectName
+  | New New.NewOptions
   deriving (Show, Eq, Ord)
 
 
@@ -59,7 +59,7 @@ Neo: While running your command, I've encountered an error:
      #{errorToText e}
 
      It looks like your last command failed. Remember, if it is taking
-     you more than 15 minutes to figure it out, it is a bug in the system.
+     you more than 15 minutes to figure out, it is a bug in the system.
 
      Please go to:
 
@@ -111,7 +111,8 @@ runParser = do
 newParser :: Command.OptionsParser NeoCommand
 newParser = do
   projectName <- projectNameParser
-  pure (New projectName)
+  noGit <- noGitFlagParser
+  pure (New.NewOptions { projectName = projectName, noGit = noGit })
 
 
 flagsParser :: Command.OptionsParser CommonFlags
@@ -140,6 +141,17 @@ projectNameParser = do
           value = Nothing
         }
   pure (New.ProjectName projectName)
+
+
+noGitFlagParser :: Command.OptionsParser Bool
+noGitFlagParser = do
+  Command.flag
+    Command.FlagConfig
+      { help = "Skip Git repository initialization",
+        long = "no-git",
+        short = 'g',
+        value = Just False
+      }
 
 
 data Error
@@ -196,6 +208,6 @@ handleCommand command =
             |> Task.mapError (\e -> BuildError e)
           Run.handle config
             |> Task.mapError (\e -> RunError e)
-    New projectName -> do
-      New.handle projectName
+    New options -> do
+      New.handle options
         |> Task.mapError (\e -> NewError e)
